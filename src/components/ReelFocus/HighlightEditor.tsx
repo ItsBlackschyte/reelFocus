@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ArrowLeft } from "lucide-react";
 
 type HighlightEditorProps = {
-  videoSource: File | string;
+  videoSource: File; // Updated to only accept File
   onBack: () => void;
 };
 
@@ -26,19 +26,9 @@ export function HighlightEditor({ videoSource, onBack }: HighlightEditorProps) {
 
   useEffect(() => {
     let url: string;
-    if (typeof videoSource === 'string') {
-        // We can't directly play a youtube URL in a <video> tag.
-        // For now, we will just show a message and not load a player.
-        // A more advanced implementation would use a YouTube player component.
-        setVideoSrc('');
-        toast({
-            title: "YouTube Link Received",
-            description: "Video analysis from URL is not fully supported for playback. Analyzing content now.",
-        });
-        handleAnalyze(); // auto-analyze when it's a URL.
-    } else {
-        url = URL.createObjectURL(videoSource);
-        setVideoSrc(url);
+    if (videoSource) {
+      url = URL.createObjectURL(videoSource);
+      setVideoSrc(url);
     }
     
     return () => {
@@ -46,7 +36,6 @@ export function HighlightEditor({ videoSource, onBack }: HighlightEditorProps) {
         URL.revokeObjectURL(url);
       }
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoSource]);
 
   const handleAnalyze = async () => {
@@ -54,42 +43,31 @@ export function HighlightEditor({ videoSource, onBack }: HighlightEditorProps) {
     setIsPreviewing(false);
     
     let videoDataUri: string;
-    let contentType: string | undefined;
+    let contentType: string | undefined = videoSource.type;
 
-    if (typeof videoSource === 'string') {
-        // This is a simplification. We are assuming the flow can handle a youtube URL.
-        // In a real world scenario, you'd likely use a server-side component
-        // to download the video from the URL and then pass the data URI.
-        videoDataUri = videoSource;
-        contentType = 'video/mp4'; // Assuming mp4 for youtube links, though this is a big assumption.
-    } else {
-        contentType = videoSource.type;
-        try {
-            const reader = new FileReader();
-            reader.readAsDataURL(videoSource as File);
-            await new Promise<void>((resolve, reject) => {
-                reader.onload = () => {
-                    videoDataUri = reader.result as string;
-                    resolve();
-                };
-                reader.onerror = (error) => {
-                    reject(error);
-                };
-            });
-        } catch (error) {
-            console.error("File reading failed:", error);
-            toast({
-                title: "Error",
-                description: "Could not read the video file.",
-                variant: "destructive",
-            });
-            setIsAnalyzing(false);
-            return;
-        }
+    try {
+        const reader = new FileReader();
+        reader.readAsDataURL(videoSource);
+        videoDataUri = await new Promise<string>((resolve, reject) => {
+            reader.onload = () => {
+                resolve(reader.result as string);
+            };
+            reader.onerror = (error) => {
+                reject(error);
+            };
+        });
+    } catch (error) {
+        console.error("File reading failed:", error);
+        toast({
+            title: "Error",
+            description: "Could not read the video file.",
+            variant: "destructive",
+        });
+        setIsAnalyzing(false);
+        return;
     }
 
     try {
-        // We are asserting videoDataUri is not null here, as it's set in the try block
         const result = await generateHighlightsFromVideo({ videoDataUri: videoDataUri!, contentType });
         if (result && result.highlights) {
           setHighlights(result.highlights.map((h, i) => ({ ...h, id: `highlight-${i}` })));
@@ -140,8 +118,6 @@ export function HighlightEditor({ videoSource, onBack }: HighlightEditorProps) {
     }
   }
   
-  const showAnalyzeButton = typeof videoSource !== 'string' && highlights.length === 0;
-
   return (
     <div className="grid lg:grid-cols-3 gap-8">
       <div className="lg:col-span-2">
@@ -169,7 +145,7 @@ export function HighlightEditor({ videoSource, onBack }: HighlightEditorProps) {
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                {showAnalyzeButton ? (
+                {highlights.length === 0 ? (
                     <Button onClick={handleAnalyze} disabled={isAnalyzing} className="w-full">
                         {isAnalyzing ? (
                             <Loader2 className="animate-spin mr-2" />
@@ -177,11 +153,6 @@ export function HighlightEditor({ videoSource, onBack }: HighlightEditorProps) {
                             <Sparkles className="mr-2" />
                         )}
                         {isAnalyzing ? "Analyzing..." : "Find Highlights with AI"}
-                    </Button>
-                ) : isAnalyzing ? (
-                     <Button disabled className="w-full">
-                        <Loader2 className="animate-spin mr-2" />
-                        Analyzing...
                     </Button>
                 ) : (
                     <div className="space-y-4">

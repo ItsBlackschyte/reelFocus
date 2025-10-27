@@ -6,9 +6,9 @@ import { VideoUpload } from "@/components/ReelFocus/VideoUpload";
 import { HighlightEditor } from "@/components/ReelFocus/HighlightEditor";
 
 export default function Home() {
-  const [videoSource, setVideoSource] = useState<File | string | null>(null);
+  const [videoSource, setVideoSource] = useState<File | null>(null);
 
-  const handleVideoSelect = (source: File | string) => {
+  const handleVideoSelect = (source: File) => {
     setVideoSource(source);
   };
 
