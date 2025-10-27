@@ -17,6 +17,7 @@ const GenerateHighlightsFromVideoInputSchema = z.object({
     .describe(
       'A video, as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.' // Corrected the typo here
     ),
+  contentType: z.string().optional().describe('The content type of the video.'),
 });
 export type GenerateHighlightsFromVideoInput = z.infer<typeof GenerateHighlightsFromVideoInputSchema>;
 
@@ -65,7 +66,7 @@ const prompt = ai.definePrompt({
   Analyze the video provided by the user, taking into account scene changes, sound, and movement to determine the best highlights.
   Use the sceneDetection tool to identify scene changes in the video.  Then identify highlights based on those scene changes, as well as activity levels and sound.
 
-  Given the video: {{media url=videoDataUri}}
+  Given the video: {{media url=videoDataUri contentType=contentType}}
 
   Return the start and end timestamps of the identified highlights.
   Ensure that the highlights are engaging and capture the essence of the video.  Give a variety of short and longer highlights.

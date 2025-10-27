@@ -46,6 +46,7 @@ export function HighlightEditor({ videoSource, onBack }: HighlightEditorProps) {
         URL.revokeObjectURL(url);
       }
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoSource]);
 
   const handleAnalyze = async () => {
@@ -53,13 +54,16 @@ export function HighlightEditor({ videoSource, onBack }: HighlightEditorProps) {
     setIsPreviewing(false);
     
     let videoDataUri: string;
+    let contentType: string | undefined;
 
     if (typeof videoSource === 'string') {
-        // It's a URL, we will pass it directly to the flow which expects a data URI.
-        // This is a simplification; the flow's input schema says it expects a data URI.
-        // We are assuming the backend can handle a URL.
+        // This is a simplification. We are assuming the flow can handle a youtube URL.
+        // In a real world scenario, you'd likely use a server-side component
+        // to download the video from the URL and then pass the data URI.
         videoDataUri = videoSource;
+        contentType = 'video/mp4'; // Assuming mp4 for youtube links, though this is a big assumption.
     } else {
+        contentType = videoSource.type;
         try {
             const reader = new FileReader();
             reader.readAsDataURL(videoSource as File);
@@ -85,7 +89,8 @@ export function HighlightEditor({ videoSource, onBack }: HighlightEditorProps) {
     }
 
     try {
-        const result = await generateHighlightsFromVideo({ videoDataUri });
+        // We are asserting videoDataUri is not null here, as it's set in the try block
+        const result = await generateHighlightsFromVideo({ videoDataUri: videoDataUri!, contentType });
         if (result && result.highlights) {
           setHighlights(result.highlights.map((h, i) => ({ ...h, id: `highlight-${i}` })));
           toast({
