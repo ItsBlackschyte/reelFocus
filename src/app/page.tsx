@@ -6,14 +6,14 @@ import { VideoUpload } from "@/components/ReelFocus/VideoUpload";
 import { HighlightEditor } from "@/components/ReelFocus/HighlightEditor";
 
 export default function Home() {
-  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoSource, setVideoSource] = useState<File | string | null>(null);
 
-  const handleVideoSelect = (file: File) => {
-    setVideoFile(file);
+  const handleVideoSelect = (source: File | string) => {
+    setVideoSource(source);
   };
 
   const handleBack = () => {
-    setVideoFile(null);
+    setVideoSource(null);
   };
 
   return (
@@ -21,10 +21,10 @@ export default function Home() {
       <Header />
       <main className="flex-1 py-8 md:py-12">
         <div className="container mx-auto px-4">
-          {!videoFile ? (
+          {!videoSource ? (
             <VideoUpload onVideoSelect={handleVideoSelect} />
           ) : (
-            <HighlightEditor videoFile={videoFile} onBack={handleBack} />
+            <HighlightEditor videoSource={videoSource} onBack={handleBack} />
           )}
         </div>
       </main>

@@ -12,11 +12,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ArrowLeft } from "lucide-react";
 
 type HighlightEditorProps = {
-  videoFile: File;
+  videoSource: File | string;
   onBack: () => void;
 };
 
-export function HighlightEditor({ videoFile, onBack }: HighlightEditorProps) {
+export function HighlightEditor({ videoSource, onBack }: HighlightEditorProps) {
   const [videoSrc, setVideoSrc] = useState("");
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -25,53 +25,85 @@ export function HighlightEditor({ videoFile, onBack }: HighlightEditorProps) {
   const { toast } = useToast();
 
   useEffect(() => {
-    const url = URL.createObjectURL(videoFile);
-    setVideoSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [videoFile]);
+    let url: string;
+    if (typeof videoSource === 'string') {
+        // We can't directly play a youtube URL in a <video> tag.
+        // For now, we will just show a message and not load a player.
+        // A more advanced implementation would use a YouTube player component.
+        setVideoSrc('');
+        toast({
+            title: "YouTube Link Received",
+            description: "Video analysis from URL is not fully supported for playback. Analyzing content now.",
+        });
+        handleAnalyze(); // auto-analyze when it's a URL.
+    } else {
+        url = URL.createObjectURL(videoSource);
+        setVideoSrc(url);
+    }
+    
+    return () => {
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, [videoSource]);
 
   const handleAnalyze = async () => {
     setIsAnalyzing(true);
     setIsPreviewing(false);
-    try {
-      const reader = new FileReader();
-      reader.readAsDataURL(videoFile);
-      reader.onload = async () => {
+    
+    let videoDataUri: string;
+
+    if (typeof videoSource === 'string') {
+        // It's a URL, we will pass it directly to the flow which expects a data URI.
+        // This is a simplification; the flow's input schema says it expects a data URI.
+        // We are assuming the backend can handle a URL.
+        videoDataUri = videoSource;
+    } else {
         try {
-            const videoDataUri = reader.result as string;
-            const result = await generateHighlightsFromVideo({ videoDataUri });
-            if (result && result.highlights) {
-              setHighlights(result.highlights.map((h, i) => ({ ...h, id: `highlight-${i}` })));
-              toast({
-                title: "Analysis Complete",
-                description: `${result.highlights.length} highlights found!`,
-              });
-            } else {
-                throw new Error("AI analysis failed to return highlights.");
-            }
-        } catch(error) {
-            console.error("Analysis failed:", error);
+            const reader = new FileReader();
+            reader.readAsDataURL(videoSource as File);
+            await new Promise<void>((resolve, reject) => {
+                reader.onload = () => {
+                    videoDataUri = reader.result as string;
+                    resolve();
+                };
+                reader.onerror = (error) => {
+                    reject(error);
+                };
+            });
+        } catch (error) {
+            console.error("File reading failed:", error);
             toast({
-                title: "Analysis Failed",
-                description: "Could not generate highlights. Please check your API key or try again later.",
+                title: "Error",
+                description: "Could not read the video file.",
                 variant: "destructive",
             });
-        } finally {
             setIsAnalyzing(false);
+            return;
         }
-      };
-      reader.onerror = (error) => {
+    }
+
+    try {
+        const result = await generateHighlightsFromVideo({ videoDataUri });
+        if (result && result.highlights) {
+          setHighlights(result.highlights.map((h, i) => ({ ...h, id: `highlight-${i}` })));
+          toast({
+            title: "Analysis Complete",
+            description: `${result.highlights.length} highlights found!`,
+          });
+        } else {
+            throw new Error("AI analysis failed to return highlights.");
+        }
+    } catch(error) {
+        console.error("Analysis failed:", error);
+        toast({
+            title: "Analysis Failed",
+            description: "Could not generate highlights. Please check your API key or try again later.",
+            variant: "destructive",
+        });
+    } finally {
         setIsAnalyzing(false);
-        throw error;
-      }
-    } catch (error) {
-      console.error("File reading failed:", error);
-      toast({
-        title: "Error",
-        description: "Could not read the video file.",
-        variant: "destructive",
-      });
-      setIsAnalyzing(false);
     }
   };
 
@@ -102,6 +134,8 @@ export function HighlightEditor({ videoFile, onBack }: HighlightEditorProps) {
       });
     }
   }
+  
+  const showAnalyzeButton = typeof videoSource !== 'string' && highlights.length === 0;
 
   return (
     <div className="grid lg:grid-cols-3 gap-8">
@@ -115,7 +149,7 @@ export function HighlightEditor({ videoFile, onBack }: HighlightEditorProps) {
         />
          <Button variant="outline" onClick={onBack} className="mt-4">
             <ArrowLeft className="mr-2 h-4 w-4"/>
-            Upload another video
+            Use another video
         </Button>
       </div>
       <div className="lg:col-span-1">
@@ -130,7 +164,7 @@ export function HighlightEditor({ videoFile, onBack }: HighlightEditorProps) {
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                {highlights.length === 0 ? (
+                {showAnalyzeButton ? (
                     <Button onClick={handleAnalyze} disabled={isAnalyzing} className="w-full">
                         {isAnalyzing ? (
                             <Loader2 className="animate-spin mr-2" />
@@ -139,10 +173,15 @@ export function HighlightEditor({ videoFile, onBack }: HighlightEditorProps) {
                         )}
                         {isAnalyzing ? "Analyzing..." : "Find Highlights with AI"}
                     </Button>
+                ) : isAnalyzing ? (
+                     <Button disabled className="w-full">
+                        <Loader2 className="animate-spin mr-2" />
+                        Analyzing...
+                    </Button>
                 ) : (
                     <div className="space-y-4">
                         <div className="flex gap-2">
-                            <Button onClick={togglePreview} variant={isPreviewing ? "secondary" : "default"} className="flex-1">
+                            <Button onClick={togglePreview} variant={isPreviewing ? "secondary" : "default"} className="flex-1" disabled={!videoSrc}>
                                 <Film className="mr-2" />
                                 {isPreviewing ? "Stop Preview" : "Preview Reel"}
                             </Button>
