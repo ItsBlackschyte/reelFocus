@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type RefObject } from "react";
 import type { Highlight } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type VideoPlayerProps = {
   src: string;
@@ -13,10 +14,24 @@ type VideoPlayerProps = {
 
 export function VideoPlayer({ src, videoRef, highlights, isPreviewing, onPreviewEnd }: VideoPlayerProps) {
   const [currentHighlightIndex, setCurrentHighlightIndex] = useState(0);
+  const [aspectRatio, setAspectRatio] = useState("aspect-video");
+
+  const handleMetadata = () => {
+    if (videoRef.current) {
+        const { videoWidth, videoHeight } = videoRef.current;
+        if (videoWidth > videoHeight) {
+            setAspectRatio("aspect-video"); // 16:9
+        } else {
+            setAspectRatio("aspect-[9/16]"); // 9:16
+        }
+    }
+  }
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+
+    video.addEventListener("loadedmetadata", handleMetadata);
 
     const handleTimeUpdate = () => {
       if (isPreviewing && highlights.length > 0) {
@@ -40,6 +55,7 @@ export function VideoPlayer({ src, videoRef, highlights, isPreviewing, onPreview
     video.addEventListener("timeupdate", handleTimeUpdate);
     return () => {
       video.removeEventListener("timeupdate", handleTimeUpdate);
+      video.removeEventListener("loadedmetadata", handleMetadata);
     };
   }, [videoRef, isPreviewing, highlights, currentHighlightIndex, onPreviewEnd]);
 
@@ -55,7 +71,7 @@ export function VideoPlayer({ src, videoRef, highlights, isPreviewing, onPreview
   }, [isPreviewing, videoRef, highlights]);
 
   return (
-    <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-2xl ring-1 ring-border">
+    <div className={cn("w-full bg-black rounded-lg overflow-hidden shadow-2xl ring-1 ring-border", aspectRatio)}>
       {src ? (
         <video
             key={src}

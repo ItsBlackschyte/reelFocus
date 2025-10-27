@@ -38,15 +38,17 @@ const prompt = ai.definePrompt({
   name: 'generateHighlightsFromVideoPrompt',
   input: {schema: GenerateHighlightsFromVideoInputSchema},
   output: {schema: GenerateHighlightsFromVideoOutputSchema},
-  prompt: `You are an AI video editor tasked with identifying the most engaging moments in a video to create a short reel.
+  prompt: `You are an expert AI video editor. Your task is to analyze the provided video and identify 4 to 5 high-quality, engaging highlights to create a promotional reel.
 
-  Analyze the video provided and identify the best highlights based on visual action, emotional moments, and overall engagement potential.
+  **Instructions:**
+  1.  **Identify Engaging Moments:** Analyze the video for the most compelling moments. Look for high action, strong emotional expressions, clear dialogue, or visually stunning shots. Avoid random or static scenes.
+  2.  **Number of Highlights:** You must select between 4 and 5 distinct highlights.
+  3.  **Highlight Duration:** Each highlight clip must be between 15 and 20 seconds long.
+  4.  **Output Format:** Return an array of highlight objects, each with a 'start' and 'end' timestamp in seconds.
 
-  Given the video: {{media url=videoDataUri contentType=contentType}}
+  Analyze the following video: {{media url=videoDataUri contentType=contentType}}
 
-  Return the start and end timestamps of the identified highlights.
-  Ensure that the highlights are engaging and capture the essence of the video. Provide a variety of short and longer highlights.
-  The start and end times should be in seconds.
+  Provide the 4-5 best highlights that meet these criteria.
   `,
 });
 
